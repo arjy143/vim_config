@@ -4,6 +4,8 @@ To run:
 
 run `install_dependencies.sh`, which will install:
 - clangd, clang-format
+- python-lsp-server, black
+- rust toolchain (rustc, cargo, rust-analyzer, rustfmt, clippy)
 - ripgrep
 - glow
 - build essentials

@@ -1,6 +1,8 @@
 "init stuff
 set nocompatible
 
+set clipboard=unnamedplus
+
 "load plugins from the repo's .vim dir (~/.vimrc is a symlink into the repo)
 let s:vimdir = fnamemodify(resolve(expand('<sfile>:p')), ':h') . '/.vim'
 let &runtimepath = s:vimdir . ',' . &runtimepath . ',' . s:vimdir . '/after'
@@ -15,7 +17,7 @@ let mapleader = " "
 nnoremap <Space> <Nop>
 
 "mouse
-set mouse=a
+"set mouse=a
 
 "highlight trailing whitespace
 "match ErrorMsg '\s\+$'
@@ -254,6 +256,7 @@ endif
 "markdown (tabular is only used by :TableFormat)
 Plug 'godlygeek/tabular', { 'for': 'markdown' }
 Plug 'preservim/vim-markdown'
+Plug '~/code/Performance-Enhancer/editors/vim'
 call plug#end()
 
 "colour scheme: after plug#end(), which enables syntax and would reset highlights
@@ -397,8 +400,10 @@ augroup END
 
 "--------------------------------ALE (linter + LSP client)-------------------------------
 let g:ale_linters = {
-\   'c':   ['clangd'],
-\   'cpp': ['clangd'],
+\   'c':      ['clangd', 'perflens'],
+\   'cpp':    ['clangd', 'perflens'],
+\   'python': ['pylsp'],
+\   'rust':   ['analyzer'],
 \}
 let g:ale_linters_explicit = 1
 
@@ -406,12 +411,20 @@ let g:ale_linters_explicit = 1
 let g:ale_c_clangd_options = '--background-index --clang-tidy --header-insertion=never'
 let g:ale_cpp_clangd_options = '--background-index --clang-tidy --header-insertion=never'
 
-"LSP completion for <C-x><C-o> (the c/cpp ftplugins would set ccomplete)
-autocmd FileType c,cpp setlocal omnifunc=ale#completion#OmniFunc
+"pylsp: match black's line length
+let g:ale_python_pylsp_config = {'pylsp': {'plugins': {'pycodestyle': {'maxLineLength': 88}}}}
 
-"fixers run manually with <leader>lf
+"rust-analyzer: run clippy on save; needs a Cargo.toml
+let g:ale_rust_analyzer_config = {'check': {'command': 'clippy'}}
+
+"LSP completion for <C-x><C-o> (the ftplugins would set their own omnifunc)
+autocmd FileType c,cpp,python,rust setlocal omnifunc=ale#completion#OmniFunc
+
+"fixers run manually with <leader>lf ('*' covers file types not listed)
 let g:ale_fixers = {
-\   '*': ['remove_trailing_lines', 'trim_whitespace'],
+\   '*':      ['remove_trailing_lines', 'trim_whitespace'],
+\   'python': ['black'],
+\   'rust':   ['rustfmt'],
 \}
 
 "lint after normal-mode changes. lint_on_insert_leave is off: ALE implements it
@@ -442,6 +455,10 @@ nnoremap <silent> <leader>ln :ALENextWrap<CR>
 nnoremap <silent> <leader>lp :ALEPreviousWrap<CR>
 nnoremap <silent> <leader>le :ALEDetail<CR>
 nnoremap <silent> <leader>lf :ALEFix<CR>
+
+"actions relating to perflens
+nnoremap <silent> <leader>la :ALECodeAction<CR>
+nnoremap <silent> <leader>lx :PerfLensExplain<CR>
 
 "completion menu: <Tab>/<S-Tab> cycle, <CR> accepts (newline if nothing selected).
 "auto-pairs wraps this <CR> mapping.

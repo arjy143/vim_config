@@ -36,8 +36,8 @@ Mappings marked **(default)** come from a plugin; the rest are defined in `.vimr
 
 ## Setup
 
-Run **`./install_dependencies.sh`** from the repo. It installs clangd, clang-format,
-ripgrep and glow, links `~/.vimrc`, runs `:PlugInstall` and puts
+Run **`./install_dependencies.sh`** from the repo. It installs the language tools
+below, ripgrep and glow, links `~/.vimrc`, runs `:PlugInstall` and puts
 `project_harness.sh` on your PATH.
 
 **clangd needs a `compile_commands.json`** at or above the file, or types from other
@@ -51,6 +51,16 @@ headers show as undeclared. Projects made with `project_harness.sh` already get 
 | None | a `compile_flags.txt` at the project root, one flag per line (e.g. `-std=c++20`) |
 
 After generating it, reopen Vim or run `:ALEStopAllLSPs` and `:e`. Check with `:ALEInfo`.
+
+### Languages
+| Language | Language server | `<leader>lf` formatter | Notes |
+|---|---|---|---|
+| C / C++ | clangd | trims whitespace only | needs `compile_commands.json` (above) |
+| Python | pylsp | black | line-length warnings at 88, matching black |
+| Rust | rust-analyzer | rustfmt | needs a `Cargo.toml`; runs clippy on save |
+
+If rustup is installed, the script leaves the distro Rust packages out; add the
+tools with `rustup component add rust-analyzer rustfmt clippy`.
 
 ---
 
@@ -109,14 +119,14 @@ Mouse is enabled, so you can also click into a pane, drag borders and scroll.
 | `<leader>lR` | Rename the symbol under the cursor |
 | `<leader>ln` / `<leader>lp` | Next / previous problem (error or warning) |
 | `<leader>le` | Explain the problem under the cursor (full message) |
-| `<leader>lf` | Fix: trim trailing whitespace / blank lines |
+| `<leader>lf` | Format the file (black / rustfmt; whitespace trim for C/C++) |
 | `<C-o>` | Jump back after going to a definition (built in) |
 | `<Tab>` / `<S-Tab>` | Completion menu: move down / up through the suggestions |
 | `<CR>` | Completion menu: confirm the chosen suggestion (newline if none chosen) |
 | `<C-x><C-o>` | LSP completion (also pops up automatically as you type) |
 | `:ALEInfo` | Show ALE status / which linters ran |
 
-Gutter signs: `E>` = error, `W>` = warning. Wired for **C/C++** (clangd).
+Gutter signs: `E>` = error, `W>` = warning. Works in **C/C++**, **Python** and **Rust**.
 
 ---
 

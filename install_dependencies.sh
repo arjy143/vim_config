@@ -34,26 +34,39 @@ sudo=""
 #   ripgrep               :Rg search
 #   glow                  markdown preview
 #   cmake g++ gdb         project_harness.sh projects
+#   pylsp black           Python language server and formatter (ALE)
+#   rust toolchain        rustc, cargo, rust-analyzer, rustfmt, clippy (ALE)
 step "System packages"
 if command -v apt-get >/dev/null; then
-    packages=(vim git curl clangd clang-format ripgrep glow cmake g++ gdb)
+    packages=(vim git curl clangd clang-format ripgrep glow cmake g++ gdb python3-pylsp black)
+    rust=(rustc cargo rust-analyzer rustfmt rust-clippy)
     installed() { dpkg -s "$1" &>/dev/null; }
     available() { apt-cache show "$1" &>/dev/null; }
     install() { run $sudo apt-get install -y "$@"; }
     $sudo apt-get update -qq
 elif command -v dnf >/dev/null; then
-    packages=(vim-enhanced git curl clang-tools-extra ripgrep glow cmake gcc-c++ gdb)
+    packages=(vim-enhanced git curl clang-tools-extra ripgrep glow cmake gcc-c++ gdb python3-lsp-server black)
+    rust=(rust cargo rust-analyzer rustfmt clippy)
     installed() { rpm -q "$1" &>/dev/null; }
     available() { dnf info -q "$1" &>/dev/null; }
     install() { run $sudo dnf install -y "$@"; }
 elif command -v pacman >/dev/null; then
-    packages=(vim git curl clang ripgrep glow cmake gcc gdb)
+    packages=(vim git curl clang ripgrep glow cmake gcc gdb python-lsp-server python-black)
+    rust=(rust rust-analyzer)
     installed() { pacman -Qi "$1" &>/dev/null; }
     available() { pacman -Si "$1" &>/dev/null; }
     install() { run $sudo pacman -S --needed --noconfirm "$@"; }
 else
-    packages=()
-    warn "no apt, dnf or pacman found; install these yourself: vim git curl clangd clang-format ripgrep glow cmake g++ gdb"
+    packages=() rust=()
+    warn "no apt, dnf or pacman found; install these yourself: vim git curl clangd clang-format ripgrep glow cmake g++ gdb pylsp black and a rust toolchain"
+fi
+
+# keep an existing rustup toolchain rather than adding the distro's
+if command -v rustup >/dev/null || [[ -x $HOME/.cargo/bin/cargo ]]; then
+    echo "  rustup toolchain found; skipping the distro rust packages"
+    echo "  (if missing: rustup component add rust-analyzer rustfmt clippy)"
+else
+    packages+=("${rust[@]}")
 fi
 
 to_install=() unavailable=()
@@ -132,8 +145,8 @@ fi
 
 # ---- 5. summary ---------------------------------------------------------------------
 step "Summary"
-for tool in vim clangd clang-format rg glow cmake g++ gdb; do
-    if command -v "$tool" >/dev/null || [[ -x $HOME/.local/bin/$tool ]]; then
+for tool in vim clangd clang-format rg glow cmake g++ gdb pylsp black cargo rust-analyzer rustfmt; do
+    if command -v "$tool" >/dev/null || [[ -x $HOME/.local/bin/$tool || -x $HOME/.cargo/bin/$tool ]]; then
         printf '  \033[32mok\033[0m       %s\n' "$tool"
     else
         printf '  \033[31mmissing\033[0m  %s\n' "$tool"
