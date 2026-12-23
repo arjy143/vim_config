@@ -2,7 +2,7 @@
 
 **Leader key = `Space`** (so `<leader>f` means press `Space` then `f`).
 
-Mappings marked **(default)** come from a plugin; the rest are defined in `.vimrc`.
+Plugins: ALE, auto-pairs, fzf and perflens. Everything else is defined in `.vimrc`.
 
 > 💡 Press **`<leader>?`** inside Vim at any time to open this cheatsheet in a new tab.
 
@@ -26,8 +26,8 @@ Mappings marked **(default)** come from a plugin; the rest are defined in `.vimr
 | `<C-/>` | Toggle comment on the line / selection |
 | `<leader>"` `'` `(` `[` `{` | Surround the word / selection with quotes or brackets |
 | `<leader>l…` | Language tools (ALE), see below |
-| `<leader>G` | Git status (fugitive) |
-| `<leader>u` | Undo history tree |
+| `<leader>G` | Open gitui in the file's repository |
+| `]c` / `[c` | Next / previous changed line (git) |
 | `<leader>p` | Paste from the yank history (last 20 yanks) |
 | `<leader>m` | Markdown preview (markdown files only) |
 | `<leader>?` | This cheatsheet |
@@ -132,36 +132,22 @@ Gutter signs: `E>` = error, `W>` = warning. Works in **C/C++**, **Python** and *
 
 ## Git
 
-| Key / Command | Action |
+Changed lines since the last `git add` are marked in the sign column: `+` added,
+`~` changed, `_` deleted. The marks refresh when you enter a buffer or save.
+
+| Key | Action |
 |---|---|
-| `<leader>G` | Git status window (fugitive) |
-| `s` / `u` / `=` / `cc` | In the status window: stage / unstage / show diff / commit **(default)** |
-| `:Git push` / `:Git log` / `:Git blame` | Any git command, run from inside Vim |
-| `:Gdiffsplit` | Diff the current file against the index |
-| `]c` / `[c` | Next / previous changed hunk **(default)** |
-| `<leader>hp` | Preview hunk under cursor **(default)** |
-| `<leader>hs` | Stage hunk **(default)** |
-| `<leader>hu` | Undo hunk **(default)** |
+| `<leader>G` | Open gitui in the current file's repository (`git status` in a split if gitui isn't installed) |
+| `]c` / `[c` | Next / previous change (in diff mode, vim's own diff jumps) |
 
 ---
 
 ## Editing
 
-### Comments (vim-commentary)
+### Comments
 | Key | Action |
 |---|---|
-| `<C-/>` | Toggle comment on the current line, or on the selection (visual mode) |
-| `gc{motion}` | Comment a motion, e.g. `gcap` (paragraph) **(default)** |
-
-### Multiple cursors (vim-visual-multi)
-| Key | Action |
-|---|---|
-| `<C-n>` | Select the word under the cursor; press again to add the next match **(default)** |
-| `<C-Down>` / `<C-Up>` | Add a cursor on the line below / above **(default)** |
-| `<leader>a` | Select every match of the word under the cursor |
-| `n` / `N` | (in VM mode) next / previous match **(default)** |
-| `q` | (in VM mode) skip the current match and go to the next **(default)** |
-| `<Esc>` | Exit multi-cursor mode **(default)** |
+| `<C-/>` | Toggle comments on the line, the selection, or `[count]` lines (uses the file type's comment style) |
 
 ### auto-pairs
 Brackets and quotes close automatically; deleting an opening one deletes its match. **(automatic)**
@@ -171,27 +157,11 @@ Brackets and quotes close automatically; deleting an opening one deletes its mat
 |---|---|
 | `<leader>"` / `<leader>'` | Wrap the word under the cursor (or the selection) in `""` / `''` |
 | `<leader>(` / `<leader>[` / `<leader>{` | Wrap the word (or the selection) in `()` / `[]` / `{}` |
-| `cs"'` | Change surrounding `"` to `'` |
-| `ds(` | Delete surrounding `()` |
-| `ysiw)` | Surround the word with `()` (use `(` for inner spaces) |
-| `yss)` | Surround the whole line |
-| `S)` | (visual mode) surround the selection |
-
-The `cs` / `ds` / `ys` / `S` keys come from vim-surround **(default)**.
 
 ### Blank lines
 | Key | Action |
 |---|---|
 | `[<Space>` / `]<Space>` | Add a blank line above / below, staying in normal mode (takes a count: `3]<Space>`) |
-
-### vim-abolish — case tools **(default)**
-| Key / Command | Action |
-|---|---|
-| `crs` / `crc` / `crm` / `cru` | Change word to snake_case / camelCase / MixedCase / UPPER_CASE |
-| `:%S/foo/bar/g` | Case-preserving substitute (Foo→Bar, FOO→BAR, foo→bar) |
-
-### vim-eunuch — file operations
-`:Rename <new>` · `:Move <path>` · `:Delete` · `:Mkdir` · `:SudoWrite` · `:Chmod <mode>`
 
 ### Yank history
 Every yank (`y`, not `d`/`c`) is saved to `~/.vim_yank_history`, newest first,
@@ -206,12 +176,6 @@ never grows past about 2 MB.
 | `1`–`9` | (in the popup) paste that entry straight away |
 | `<Esc>` | (in the popup) cancel |
 
-### Undo & repeat
-| Key | Action |
-|---|---|
-| `<leader>u` | Toggle the undo-history tree (persistent across sessions) |
-| `.` | Repeat the last change; works for surround/commentary too (vim-repeat) |
-
 ---
 
 ## Markdown (markdown files only)
@@ -220,9 +184,7 @@ never grows past about 2 MB.
 |---|---|
 | `<leader>m` | Toggle a rendered preview (glow) in a split on the right; refreshes on save |
 | `<leader>M` | Toggle inline rendering of the markup in the file itself |
-| `:Toc` | Table of contents in a split |
-| `:TableFormat` | Align the table under the cursor |
-| `]]` / `[[` | Next / previous heading **(default)** |
+| `]]` / `[[` | Next / previous heading (built in) |
 
 glow keeps the `##` markers on H2+ headings deliberately (a terminal can't change
 font size, so the `#` count shows the heading depth).
@@ -232,14 +194,8 @@ font size, so the `#` count shows the heading depth).
 ## Clipboard
 
 This Vim is built without clipboard support (`-clipboard`), so `"+y` doesn't reach the
-system clipboard. On native Linux, `sudo apt install vim-gtk3` gives a Vim with it.
-Under **WSL**, the vim-wsl-copy-paste plugin is loaded instead:
-
-| Key | Action |
-|---|---|
-| `cy{motion}` | Copy a motion to the Windows clipboard (e.g. `cyy` line) |
-| `Y` | (visual) copy the selection to the Windows clipboard |
-| `cp` / `cP` | Paste from the Windows clipboard after / before the cursor |
+system clipboard, and `set clipboard=unnamedplus` has no effect.
+`sudo apt install vim-gtk3` gives a Vim with clipboard support.
 
 ---
 

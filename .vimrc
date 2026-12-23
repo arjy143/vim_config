@@ -33,6 +33,18 @@ set relativenumber
 set cursorline
 set t_Co=256
 
+"status line: file, flags | ALE problems, filetype, line:column, percentage
+function! StatuslineAle() abort
+	if !get(g:, 'loaded_ale', 0)
+		return ''
+	endif
+	let l:count = ale#statusline#Count(bufnr(''))
+	let l:errors = l:count.error + l:count.style_error
+	return l:count.total ? printf('E:%d W:%d  ', l:errors, l:count.total - l:errors) : ''
+endfunction
+set laststatus=2
+set statusline=\ %f\ %h%m%r%=%{StatuslineAle()}%{&filetype}\ \ %l:%c\ \ %p%%\ 
+
 "keep context when scrolling
 set scrolloff=5
 set sidescrolloff=5
@@ -206,6 +218,84 @@ augroup YankHistory
 augroup END
 nnoremap <silent> <leader>p :call <SID>YankHistoryPaste()<CR>
 
+"--------------------------------GIT-------------------------------
+"sign column marks lines changed since the last `git add` (+ added, ~ changed,
+"_ deleted), refreshed on entering a buffer and on save. ]c / [c jump between them.
+call sign_define('GitAdd', {'text': '+', 'texthl': 'GitSignAdd'})
+call sign_define('GitChange', {'text': '~', 'texthl': 'GitSignChange'})
+call sign_define('GitDelete', {'text': '_', 'texthl': 'GitSignDelete'})
+
+function! s:GitSigns() abort
+	let buf = bufnr('')
+	call sign_unplace('gitsigns', {'buffer': buf})
+	let b:git_hunks = []
+	let file = expand('%:p')
+	if &buftype !=# '' || !filereadable(file) || get(b:, 'large_file', 0)
+		return
+	endif
+	let diff = systemlist('git -C ' . shellescape(fnamemodify(file, ':h'))
+		\ . ' diff -U0 --no-color --no-ext-diff -- ' . shellescape(file))
+	"not in a repository
+	if v:shell_error
+		return
+	endif
+	for hunk in filter(diff, 'v:val =~# "^@@"')
+		"@@ -start[,count] +start[,count] @@
+		let m = matchlist(hunk, '^@@ -\d\+\%(,\(\d\+\)\)\= +\(\d\+\)\%(,\(\d\+\)\)\= @@')
+		let old = m[1] ==# '' ? 1 : str2nr(m[1])
+		let start = str2nr(m[2])
+		let new = m[3] ==# '' ? 1 : str2nr(m[3])
+		if new == 0
+			let [name, lines] = ['GitDelete', [max([start, 1])]]
+		else
+			let name = old == 0 ? 'GitAdd' : 'GitChange'
+			let lines = range(start, start + new - 1)
+		endif
+		call add(b:git_hunks, lines[0])
+		call sign_placelist(map(lines, {_, lnum -> {'buffer': buf, 'group': 'gitsigns',
+			\ 'name': name, 'lnum': lnum, 'priority': 5}}))
+	endfor
+endfunction
+
+"]c / [c: next / previous change (the built-in diff-mode jumps in diff mode)
+function! s:GitHunkJump(forward) abort
+	if &diff
+		execute 'normal! ' . (a:forward ? ']c' : '[c')
+		return
+	endif
+	let here = line('.')
+	let hunks = filter(copy(get(b:, 'git_hunks', [])), {_, l -> a:forward ? l > here : l < here})
+	if empty(hunks)
+		echo 'No more changes'
+		return
+	endif
+	normal! m'
+	execute a:forward ? hunks[0] : hunks[-1]
+endfunction
+
+augroup GitSigns
+	autocmd!
+	autocmd BufEnter,BufWritePost,FocusGained * call s:GitSigns()
+augroup END
+nnoremap <silent> ]c :<C-u>call <SID>GitHunkJump(1)<CR>
+nnoremap <silent> [c :<C-u>call <SID>GitHunkJump(0)<CR>
+
+"<leader>G: gitui (its own window) in the file's repository, or git status in a
+"split if gitui isn't installed
+function! s:GitUI() abort
+	let dir = expand('%:p:h')
+	let dir = isdirectory(dir) ? dir : getcwd()
+	let root = systemlist('git -C ' . shellescape(dir) . ' rev-parse --show-toplevel')
+	let dir = v:shell_error ? dir : root[0]
+	if executable('gitui')
+		call job_start(['gitui'], {'cwd': dir, 'in_io': 'null', 'out_io': 'null',
+			\ 'err_io': 'null', 'stoponexit': ''})
+	else
+		call term_start(['git', '-C', dir, 'status'], {'term_rows': 15})
+	endif
+endfunction
+nnoremap <silent> <leader>G :call <SID>GitUI()<CR>
+
 "--------------------------------PLUGINS-------------------------------
 "ALE options that must be set before it loads
 let g:ale_completion_enabled = 1
@@ -214,48 +304,16 @@ let g:ale_completion_autoimport = 1
 "installed into .vim/plugged (git-ignored)
 call plug#begin(s:vimdir . '/plugged')
 
-"status line
-Plug 'itchyny/lightline.vim'
-
 "fuzzy finding (the hook installs the fzf binary)
 Plug 'junegunn/fzf', { 'do': { -> fzf#install() } }
 Plug 'junegunn/fzf.vim'
 
-"git
-Plug 'tpope/vim-fugitive'
-Plug 'airblade/vim-gitgutter'
-
 "auto close brackets
 Plug 'jiangmiao/auto-pairs'
-
-"vscode multi cursor
-Plug 'mg979/vim-visual-multi'
-
-"vim comments
-Plug 'tpope/vim-commentary'
-
-"surround: cs, ds, ys
-Plug 'tpope/vim-surround'
-"repeat plugin maps with .
-Plug 'tpope/vim-repeat'
-"case-preserving substitution, case coercion
-Plug 'tpope/vim-abolish'
-":Rename, :Move, :Delete, :Mkdir, :SudoWrite
-Plug 'tpope/vim-eunuch'
-"undo tree
-Plug 'mbbill/undotree'
 
 "linter / LSP client
 Plug 'dense-analysis/ale'
 
-"windows clipboard (WSL only)
-if has('wsl')
-	Plug 'Konfekt/vim-wsl-copy-paste'
-endif
-
-"markdown (tabular is only used by :TableFormat)
-Plug 'godlygeek/tabular', { 'for': 'markdown' }
-Plug 'preservim/vim-markdown'
 Plug '~/code/Performance-Enhancer/editors/vim'
 call plug#end()
 
@@ -265,6 +323,9 @@ colorscheme koehler
 "     set termguicolors
 " endif
 highlight cursorline cterm=NONE ctermbg=236 guibg=#2a2e36
+highlight GitSignAdd ctermfg=2 guifg=#5faf5f
+highlight GitSignChange ctermfg=3 guifg=#d7af5f
+highlight GitSignDelete ctermfg=1 guifg=#d75f5f
 
 
 "--------------------------------PLUGIN CONFIGS-------------------------------
@@ -280,18 +341,40 @@ nnoremap <silent> <leader>s :call <SID>FzfFiles('split')<CR>
 nnoremap <silent> <leader>b :Buffers<CR>
 nnoremap <silent> <leader>/ :Rg<CR>
 
-"git: fugitive status. gitgutter defaults: ]c [c, <leader>hp/hs/hu
-nnoremap <silent> <leader>G :Git<CR>
-
-"multiple cursors: ctrl-n, ctrl-up/down (defaults); <leader>a selects all
-let g:VM_maps = {}
-let g:VM_maps['Select All'] = '<leader>a'
-
-"comments: ctrl-/ (most terminals send it as ctrl-_)
-nmap <C-_> <Plug>CommentaryLine
-xmap <C-_> <Plug>Commentary
-nmap <C-/> <Plug>CommentaryLine
-xmap <C-/> <Plug>Commentary
+"comments: ctrl-/ toggles the line, [count] lines or the selection, using
+"'commentstring' (most terminals send ctrl-/ as ctrl-_)
+function! s:ToggleComment(first, last) abort
+	let [left, right] = map(split(&commentstring, '%s', 1) + [''], 'trim(v:val)')[:1]
+	if left ==# ''
+		return
+	endif
+	let lines = getline(a:first, a:last)
+	let code = filter(copy(lines), 'v:val =~ "\\S"')
+	let commented = !empty(code)
+		\ && empty(filter(copy(code), {_, l -> l !~# '^\s*\V' . escape(left, '\')}))
+	let indent = min(map(copy(code), {_, l -> len(matchstr(l, '^\s*'))}))
+	for i in range(len(lines))
+		let l = lines[i]
+		if l !~ '\S'
+			continue
+		elseif commented
+			let l = substitute(l, '^\(\s*\)\V' . escape(left, '\') . '\m \?', '\1', '')
+			if right !=# ''
+				let l = substitute(l, ' \?\V' . escape(right, '\') . '\m\s*$', '', '')
+			endif
+		else
+			let l = strpart(l, 0, indent) . left . ' ' . strpart(l, indent)
+				\ . (right ==# '' ? '' : ' ' . right)
+		endif
+		let lines[i] = l
+	endfor
+	call setline(a:first, lines)
+endfunction
+command! -range ToggleComment call s:ToggleComment(<line1>, <line2>)
+nnoremap <silent> <C-_> :ToggleComment<CR>
+xnoremap <silent> <C-_> :ToggleComment<CR>
+nnoremap <silent> <C-/> :ToggleComment<CR>
+xnoremap <silent> <C-/> :ToggleComment<CR>
 
 "surround the word or selection; the closing character goes in first
 nnoremap <leader>" viw<Esc>`>a"<Esc>`<i"<Esc>
@@ -305,19 +388,11 @@ xnoremap <leader>[ <Esc>`>a]<Esc>`<i[<Esc>
 nnoremap <leader>{ viw<Esc>`>a}<Esc>`<i{<Esc>
 xnoremap <leader>{ <Esc>`>a}<Esc>`<i{<Esc>
 
-"undo tree
-nnoremap <silent> <leader>u :UndotreeToggle<CR>:UndotreeFocus<CR>
-
 "blank line above / below, with optional count
 nnoremap <silent> [<Space> :<C-u>call append(line('.') - 1, repeat([''], v:count1))<CR>
 nnoremap <silent> ]<Space> :<C-u>call append(line('.'), repeat([''], v:count1))<CR>
 
-"wsl-copy-paste: cy{motion} and visual Y copy, cp pastes
-
 "markdown: <leader>m glow preview, <leader>M toggle concealment
-let g:vim_markdown_conceal = 1
-let g:vim_markdown_conceal_code_blocks = 0
-let g:vim_markdown_folding_disabled = 1
 autocmd FileType markdown setlocal conceallevel=2
 function! s:ToggleMarkdownConceal() abort
 	let &l:conceallevel = &conceallevel == 0 ? 2 : 0
